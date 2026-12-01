@@ -38,6 +38,9 @@ export function createApp({ db, config }) {
     setHeaders(res) { res.setHeader('X-Content-Type-Options', 'nosniff'); },
   }));
 
+  // Front-end estático (HTML/CSS/JS) servido na mesma origem da API: sem CORS e sem build.
+  app.use(express.static(path.join(projectRoot, 'public'), { index: 'index.html', dotfiles: 'deny' }));
+
   const repository = createRepository(db);
   const service = createService(repository, createImageStorage(config), config);
   app.use('/api', createRoutes(createController(service), repository, config));

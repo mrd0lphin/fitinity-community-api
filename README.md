@@ -2,7 +2,7 @@
 
 Repositório público para entrega: [mrd0lphin/fitinity-community-api](https://github.com/mrd0lphin/fitinity-community-api).
 
-Backend da atividade final de Desenvolvimento de Sistemas, com cadastro, JWT, perfis, publicações, imagens, curtidas e comentários. Entrega informada: **02/12/2026 às 23:59 (Brasília)**.
+Backend da atividade final de Desenvolvimento de Sistemas, com cadastro, JWT, perfis, publicações, imagens, curtidas e comentários. Inclui também um **front-end web** (pasta `public/`) que consome todos os endpoints da API. Entrega informada: **02/12/2026 às 23:59 (Brasília)**.
 
 Verificação em 24/11/2026: **24 testes de integração** e **45 requisições com 105 asserções pelo Postman CLI** passaram. A sintaxe de 22 arquivos JavaScript, o OpenAPI e os JSONs foram validados. A API foi iniciada e suas rotas de saúde, documentação, login e perfil foram verificadas por HTTP. Veja os [logs e pendências](docs/validacao.md).
 
@@ -65,7 +65,8 @@ Crie um banco de desenvolvimento exclusivo e configure sua URL em `DATABASE_URL`
 
 ### Endereços
 
-- API: <http://127.0.0.1:3000>
+- Front-end (aplicação web): <http://127.0.0.1:3000>
+- API: <http://127.0.0.1:3000/api>
 - Verificação de disponibilidade: <http://127.0.0.1:3000/health>
 - Swagger UI: <http://127.0.0.1:3000/docs>
 - Contrato OpenAPI: <http://127.0.0.1:3000/openapi.json>
@@ -112,6 +113,54 @@ O campo do avatar é `avatar`. Em publicações, use `content` e o arquivo opcio
 
 As URLs `avatar_url` e `image_url` são caminhos relativos; acrescente a origem da API para acessá-las.
 
+## Front-end
+
+O front-end foi feito em **HTML, CSS e JavaScript puro (módulos ES)**, sem framework e sem etapa de build. Ele é servido pelo próprio Express (`express.static('public')`) na mesma origem da API, por isso não precisa de CORS. Basta iniciar a API (`npm run dev`) e abrir <http://127.0.0.1:3000>.
+
+Para experimentar rapidamente, execute `npm run db:seed` e entre com `ana@example.com` ou `bruno@example.com` (senha `Fitinity123!`), ou crie uma conta na tela de cadastro.
+
+### Arquivos
+
+```text
+public/
+  index.html       estrutura das telas (acesso e aplicação) e ícones SVG
+  css/styles.css   layout responsivo (desktop, tablet e celular)
+  js/api.js        cliente HTTP: token JWT, JSON/multipart e erros padronizados
+  js/ui.js         utilitários: escape de HTML (anti-XSS), avatares, datas, toasts e modais
+  js/app.js        telas, rotas (#/feed, #/explorar, #/salvos, #/perfil, #/post/:id) e interações
+  img/             paisagem e logotipo em SVG
+```
+
+### Funcionalidades e endpoints usados
+
+| Tela / ação | Endpoint |
+| --- | --- |
+| Cadastro (mostra erro de e-mail duplicado) | `POST /api/auth/register` |
+| Login (mostra erro de credenciais inválidas) | `POST /api/auth/login` |
+| Restaurar a sessão salva ao abrir o site | `GET /api/users/me` |
+| Editar nome e e-mail | `PATCH /api/users/me` |
+| Enviar / trocar foto de perfil | `POST /api/users/me/avatar` |
+| Remover foto de perfil | `DELETE /api/users/me/avatar` |
+| Criar publicação com texto e imagem opcional | `POST /api/posts` |
+| Feed com “Carregar mais” (paginação) | `GET /api/posts?page=&limit=` |
+| Abrir publicação, Salvos e link compartilhado | `GET /api/posts/:id` |
+| Editar texto, trocar ou remover imagem | `PATCH /api/posts/:id` |
+| Excluir publicação | `DELETE /api/posts/:id` |
+| Curtir / remover curtida | `POST` e `DELETE /api/posts/:id/likes` |
+| Comentar e listar comentários (paginados) | `POST` e `GET /api/posts/:id/comments` |
+| Editar / excluir o próprio comentário | `PATCH` e `DELETE /api/comments/:id` |
+
+### Comportamentos importantes
+
+- **Token JWT:** guardado no `localStorage` e enviado no cabeçalho `Authorization: Bearer`. Se a API responder 401 (token expirado ou inválido), a sessão é encerrada e o usuário volta ao login. Um aviso também é agendado para o horário de expiração do token.
+- **Autorização:** as opções de editar e excluir só aparecem no conteúdo do próprio usuário. Mesmo assim, quem decide é a API, que responde 403 para conteúdo de outra pessoa.
+- **Upload:** a validação de tipo e tamanho é feita pela API. O front-end mostra a mensagem retornada (415 para tipo inválido, 413 para arquivo grande) e apenas avisa antes do envio quando o arquivo passa de 5 MB.
+- **Segurança de conteúdo:** todo texto vindo da API é escapado antes de entrar no HTML.
+- **Recursos apenas do navegador:** a API não possui esses recursos, por isso eles não usam o backend:
+  - *Salvos* e o *contador de água* ficam no `localStorage`.
+  - As *categorias* (Corrida, Força, Natureza, Bem-estar) são deduzidas por hashtags e palavras do texto.
+  - A *busca* e “Minhas publicações” filtram as publicações carregadas, porque a API não tem filtro por autor.
+
 ## Testar
 
 ```sh
@@ -155,6 +204,7 @@ database/        migrations
 scripts/         banco local, migration, seed e verificações
 tests/           integração com banco real
 docs/            contrato e material da apresentação
+public/          front-end web (HTML, CSS e JavaScript)
 postman/         coleção e ambiente sem segredos
 ```
 

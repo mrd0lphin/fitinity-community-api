@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fitinity — Encontre seu ritmo</title>
+  <meta name="description" content="Fitinity Community: comunidade de movimento, bem-estar e conexão.">
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <!-- Sprite de ícones (traço 2px, estilo linear) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></symbol>
+      <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></symbol>
+      <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+      <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+      <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+      <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+      <symbol id="i-droplet" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></symbol>
+      <symbol id="i-cup" viewBox="0 0 24 24"><path d="M6 3h12l-1.6 17a1 1 0 0 1-1 .9H8.6a1 1 0 0 1-1-.9z"/><path d="M6.6 9h10.8"/></symbol>
+      <symbol id="i-flower" viewBox="0 0 24 24"><circle cx="12" cy="7.2" r="3.2"/><circle cx="16.8" cy="12" r="3.2"/><circle cx="12" cy="16.8" r="3.2"/><circle cx="7.2" cy="12" r="3.2"/><circle cx="12" cy="12" r="1.4"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></symbol>
+      <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></symbol>
+      <symbol id="i-run" viewBox="0 0 24 24"><circle cx="15" cy="4.5" r="2"/><path d="m6 21 3.5-5.5 3 2.5 1-5"/><path d="M5 11.5 8 8.5l4.5.5 2 3 3.5 1"/><path d="m12.5 9-1.5 5"/></symbol>
+      <symbol id="i-dumbbell" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5a14.5 14.5 0 0 1 0 19M12 2.5a14.5 14.5 0 0 0 0 19"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></symbol>
+      <symbol id="i-wind" viewBox="0 0 24 24"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+      <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></symbol>
+      <symbol id="i-sort" viewBox="0 0 24 24"><path d="M3 6h18M6 12h12M10 18h4"/></symbol>
+      <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 3.5a4 4 0 0 1 0 8"/><path d="M22 21a7 7 0 0 0-4-6.3"/></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- ========== TELA DE ACESSO ========== -->
+  <main id="auth-view" class="auth" hidden>
+    <section class="auth-art" aria-hidden="true">
+      <div class="auth-art-inner">
+        <div class="brand brand-light">
+          <span class="brand-mark"><svg><use href="#i-leaf"/></svg></span>
+          <span class="brand-text"><strong>fitinity<b>.</b></strong><small>COMMUNITY</small></span>
+        </div>
+        <div class="auth-art-copy">
+          <p class="eyebrow">Bem-estar em boa companhia</p>
+          <h1>Movimente o corpo.<br>Conecte a sua energia.</h1>
+          <p>Compartilhe treinos, conquistas e pequenos momentos de cuidado com quem também está buscando o seu ritmo.</p>
+        </div>
+        <p class="auth-art-foot">Respire. Mova-se. Conecte-se.</p>
+      </div>
+    </section>
+
+    <section class="auth-panel">
+      <div class="auth-card">
+        <div class="brand brand-mobile">
+          <span class="brand-mark"><svg><use href="#i-leaf"/></svg></span>
+          <span class="brand-text"><strong>fitinity<b>.</b></strong><small>COMMUNITY</small></span>
+        </div>
+        <div class="auth-tabs" role="tablist">
+          <button type="button" role="tab" class="auth-tab is-active" data-auth-tab="login" aria-selected="true">Entrar</button>
+          <button type="button" role="tab" class="auth-tab" data-auth-tab="register" aria-selected="false">Criar conta</button>
+        </div>
+
+        <form id="login-form" class="auth-form" novalidate>
+          <h2>Que bom te ver de novo</h2>
+          <p class="muted">Entre para acompanhar a comunidade.</p>
+          <label class="field">
+            <span>E-mail</span>
+            <span class="input-icon"><svg><use href="#i-mail"/></svg><input name="email" type="email" autocomplete="email" required placeholder="voce@email.com"></span>
+          </label>
+          <label class="field">
+            <span>Senha</span>
+            <span class="input-icon"><svg><use href="#i-lock"/></svg><input name="password" type="password" autocomplete="current-password" required placeholder="Sua senha">
+              <button type="button" class="pw-toggle" data-action="toggle-password" aria-label="Mostrar senha"><svg><use href="#i-eye"/></svg></button></span>
+          </label>
+          <p class="form-error" role="alert" hidden></p>
+          <button class="btn btn-primary btn-block" type="submit">Entrar</button>
+          <p class="auth-switch">Ainda não tem conta? <button type="button" class="link" data-auth-tab="register">Cadastre-se</button></p>
+        </form>
+
+        <form id="register-form" class="auth-form" novalidate hidden>
+          <h2>Faça parte da comunidade</h2>
+          <p class="muted">Leva menos de um minuto.</p>
+          <label class="field">
+            <span>Nome</span>
+            <span class="input-icon"><svg><use href="#i-user"/></svg><input name="name" autocomplete="name" required minlength="2" maxlength="100" placeholder="Como quer ser chamado(a)"></span>
+          </label>
+          <label class="field">
+            <span>E-mail</span>
+            <span class="input-icon"><svg><use href="#i-mail"/></svg><input name="email" type="email" autocomplete="email" required placeholder="voce@email.com"></span>
+          </label>
+          <label class="field">
+            <span>Senha</span>
+            <span class="input-icon"><svg><use href="#i-lock"/></svg><input name="password" type="password" autocomplete="new-password" required minlength="8" placeholder="Mínimo de 8 caracteres">
+              <button type="button" class="pw-toggle" data-action="toggle-password" aria-label="Mostrar senha"><svg><use href="#i-eye"/></svg></button></span>
+          </label>
+          <label class="field">
+            <span>Confirmar senha</span>
+            <span class="input-icon"><svg><use href="#i-lock"/></svg><input name="confirm" type="password" autocomplete="new-password" required placeholder="Repita a senha"></span>
+          </label>
+          <p class="form-error" role="alert" hidden></p>
+          <button class="btn btn-primary btn-block" type="submit">Criar minha conta</button>
+          <p class="auth-switch">Já tem conta? <button type="button" class="link" data-auth-tab="login">Entrar</button></p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========== APLICAÇÃO ========== -->
+  <div id="app-view" class="shell" hidden>
+    <aside class="sidebar">
+      <a class="brand" href="#/feed">
+        <span class="brand-mark"><svg><use href="#i-leaf"/></svg></span>
+        <span class="brand-text"><strong>fitinity<b>.</b></strong><small>COMMUNITY</small></span>
+      </a>
+      <nav class="nav" aria-label="Principal">
+        <a href="#/feed" data-nav="feed"><svg><use href="#i-home"/></svg><span>Meu feed</span></a>
+        <a href="#/explorar" data-nav="explorar"><svg><use href="#i-compass"/></svg><span>Explorar</span></a>
+        <a href="#/salvos" data-nav="salvos"><svg><use href="#i-bookmark"/></svg><span>Salvos</span></a>
+        <a href="#/perfil" data-nav="perfil"><svg><use href="#i-user"/></svg><span>Meu perfil</span></a>
+      </nav>
+      <button class="btn btn-primary btn-create" data-action="new-post"><svg><use href="#i-plus"/></svg><span>Criar publicação</span></button>
+      <div class="side-quote">
+        <svg><use href="#i-leaf"/></svg>
+        <p><strong>Mais movimento.<br>Mais conexões.<br>Mais você.</strong></p>
+        <small>Seu bem-estar começa aqui.</small>
+      </div>
+      <div class="side-foot">
+        <p class="status-line"><span class="dot" id="api-dot"></span><span id="api-status">Verificando conexão…</span></p>
+        <p class="side-links">
+          <button class="link-muted" data-action="about">Sobre</button>
+          <a class="link-muted" href="/docs" target="_blank" rel="noopener">API</a>
+          <button class="link-muted" data-action="privacy">Privacidade</button>
+        </p>
+        <p class="copy">© <span id="year"></span> Fitinity Community</p>
+      </div>
+    </aside>
+
+    <div class="main-col">
+      <header class="topbar">
+        <p class="crumb">Seu espaço / <strong id="crumb-current">Comunidade</strong></p>
+        <label class="search">
+          <svg><use href="#i-search"/></svg>
+          <input id="search-input" type="search" placeholder="Encontre sua inspiração…" autocomplete="off" aria-label="Buscar publicações">
+        </label>
+        <div class="user-menu">
+          <button class="user-pill" id="user-pill" aria-haspopup="menu" aria-expanded="false">
+            <span class="avatar sm" data-me-avatar></span>
+            <span data-me-first></span>
+            <svg class="chev"><use href="#i-chevron"/></svg>
+          </button>
+          <div class="dropdown" id="user-dropdown" role="menu" hidden>
+            <a role="menuitem" href="#/perfil"><svg><use href="#i-user"/></svg>Meu perfil</a>
+            <button role="menuitem" data-action="edit-profile"><svg><use href="#i-edit"/></svg>Editar perfil</button>
+            <a role="menuitem" href="/docs" target="_blank" rel="noopener"><svg><use href="#i-code"/></svg>Documentação da API</a>
+            <hr>
+            <button role="menuitem" data-action="logout" class="danger"><svg><use href="#i-logout"/></svg>Sair</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="content-grid">
+        <main class="feed-col" id="view"></main>
+
+        <aside class="right-col">
+          <div class="right-head"><h3>Um pouco de energia boa</h3><span class="muted small">para você</span></div>
+
+          <section class="card nature-card">
+            <div class="nature-img"><span class="bubble b1"></span><span class="bubble b2"></span></div>
+            <div class="nature-body">
+              <p class="eyebrow green"><svg><use href="#i-leaf"/></svg>Conecte-se ao natural</p>
+              <h4>Lá fora, um mundo<br>de possibilidades.</h4>
+              <p class="muted small">Que tal trocar a tela por alguns minutos de ar livre hoje?</p>
+              <button class="btn btn-soft btn-block" data-action="breathe"><svg><use href="#i-wind"/></svg>Faça uma pausa e respire</button>
+            </div>
+          </section>
+
+          <section class="card water-card">
+            <div class="water-head">
+              <span class="icon-bubble"><svg><use href="#i-droplet"/></svg></span>
+              <div><h4>Sua pausa de água</h4><p class="muted small">Pequenos cuidados, todos os dias.</p></div>
+            </div>
+            <div class="cups" id="cups"></div>
+            <div class="progress"><span id="water-bar"></span></div>
+            <div class="water-foot"><strong id="water-count">0 / 8 copos</strong><span class="muted small">um hábito de cada vez</span></div>
+            <p class="muted small">Seu lembrete pessoal, salvo neste navegador. Ajuste o consumo às suas necessidades.</p>
+          </section>
+
+          <section class="card people-card">
+            <h4><svg><use href="#i-users"/></svg>Pessoas da comunidade</h4>
+            <ul id="people-list" class="people"><li class="muted small">Carregando…</li></ul>
+          </section>
+        </aside>
+      </div>
+    </div>
+
+    <nav class="bottom-nav" aria-label="Navegação móvel">
+      <a href="#/feed" data-nav="feed"><svg><use href="#i-home"/></svg><span>Feed</span></a>
+      <a href="#/explorar" data-nav="explorar"><svg><use href="#i-compass"/></svg><span>Explorar</span></a>
+      <button data-action="new-post" class="bn-create" aria-label="Criar publicação"><svg><use href="#i-plus"/></svg></button>
+      <a href="#/salvos" data-nav="salvos"><svg><use href="#i-bookmark"/></svg><span>Salvos</span></a>
+      <a href="#/perfil" data-nav="perfil"><svg><use href="#i-user"/></svg><span>Perfil</span></a>
+    </nav>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toasts" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
