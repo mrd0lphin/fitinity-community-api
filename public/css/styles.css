@@ -1,9 +1,9 @@
 /* ===================== Fitinity Community — estilos ===================== */
 :root {
   --bg: #eaf4f0;
-  --ink: #1d3a33;
+  --ink: #183f4a;
   --ink-2: #35524b;
-  --muted: #6f837e;
+  --muted: #54757e;
   --line: #e3ece8;
   --card: rgba(255, 255, 255, 0.82);
   --card-solid: #ffffff;
@@ -31,7 +31,7 @@ body {
     radial-gradient(900px 600px at -10% 110%, #e2f2e6 0%, transparent 60%),
     linear-gradient(180deg, #f1f8f5 0%, var(--bg) 100%);
   background-attachment: fixed;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -110,7 +110,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .auth { min-height: 100vh; display: grid; grid-template-columns: 1.1fr 1fr; }
 .auth-art {
   position: relative; margin: 20px 0 20px 20px; border-radius: 30px; overflow: hidden;
-  background: url("../img/paisagem.svg") center / cover no-repeat;
+  background: url("../img/aero-landscape.jpg") center / cover no-repeat;
   color: #fff;
 }
 .auth-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,40,40,.15), rgba(10,40,40,.05) 40%, rgba(10,40,40,.45)); }
@@ -224,7 +224,7 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--g
 
 .hero {
   position: relative; min-height: 190px; border-radius: 24px; overflow: hidden; color: #fff; padding: 28px;
-  background: url("../img/paisagem.svg") center 60% / cover no-repeat; box-shadow: var(--shadow);
+  background: url("../img/aero-landscape.jpg") center 60% / cover no-repeat; box-shadow: var(--shadow);
   display: flex; flex-direction: column; justify-content: center; gap: 14px;
 }
 .hero::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10,50,50,.38), rgba(10,50,50,0) 65%); }
@@ -352,7 +352,7 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--g
 
 /* ---------- coluna direita ---------- */
 .nature-card { overflow: hidden; }
-.nature-img { position: relative; height: 120px; background: url("../img/paisagem.svg") center 70% / cover no-repeat; }
+.nature-img { position: relative; height: 120px; background: url("../img/aero-landscape.jpg") center 70% / cover no-repeat; }
 .bubble { position: absolute; border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.9), rgba(255,255,255,.15) 60%); border: 1px solid rgba(255,255,255,.7); animation: float 6s ease-in-out infinite; }
 .bubble.b1 { width: 36px; height: 36px; right: 22px; top: 60px; }
 .bubble.b2 { width: 18px; height: 18px; right: 70px; top: 30px; animation-delay: -2s; }
@@ -463,3 +463,27 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--g
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Acabamentos Frutiger Aero reaproveitados da versão visual anterior. */
+.brand-mark { color: #246754; border: 1px solid #fff; background: linear-gradient(#e5ffd1, #9ade8d 53%, #77cdb5); box-shadow: inset 0 2px 3px #fff, 0 4px 9px #53a66d30; }
+.cat-ic { border-color: #fff; background: linear-gradient(#ffffff, #d7eceb); box-shadow: inset 0 3px 3px #fff, 0 0 0 1px #d4e5e6, 0 3px 6px #36677712; }
+.hero, .nature-img { background-position: center 56%; border: 1px solid #ffffffb3; }
+.hero::before { background: linear-gradient(90deg, #083f528c, #0c526126 72%, transparent); }
+.hero-badge { box-shadow: inset -3px -5px 12px #deffff8a, 2px 7px 15px #1a6e6240; }
+
+/* Identidade social: @ público; e-mail restrito à edição privada da conta. */
+.user-link { border-radius: 5px; }
+.user-link:hover { color: var(--green-dark); }
+.user-link:focus-visible { outline: 3px solid #3d8f4b; outline-offset: 4px; }
+.avatar-link { display: inline-flex; flex: none; border-radius: 50%; }
+.post-who .member-handle { display: block; font-size: 13px; color: var(--muted); }
+.member-handle a:hover, .post-who strong a:hover, .comment-top a:hover { text-decoration: underline; }
+.profile-info .profile-handle { color: var(--green-dark); font-weight: 600; font-size: 17px; }
+.people-results { display: grid; gap: 12px; }
+.person-card { display: flex; align-items: center; gap: 15px; padding: 18px; }
+.person-card > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.person-card > div span { display: block; color: var(--muted); font-size: 14px; margin-top: 3px; }
+.person-card > svg { transform: rotate(-90deg); }
+.public-stats { grid-template-columns: repeat(3, 1fr); margin-top: 22px; }
+.member-back { align-self: flex-start; font-size: 14px; }
+@media(max-width:600px) { .public-stats { gap: 8px; } .public-stats .stat span { font-size: 12px; } }

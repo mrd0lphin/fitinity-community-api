@@ -2,6 +2,10 @@
 
 Este arquivo distingue execução automatizada, verificação HTTP e demonstração manual. Os resultados registrados foram obtidos em **24/11/2026**. A operação pela interface do Postman e o ensaio dos integrantes continuam pendentes.
 
+## Revisão de 01/12/2026
+
+A versão oficial `7370133` passou novamente nos **24 testes de integração** e nas **45 requisições / 105 asserções do Postman CLI**. A branch local adicional `codex/revisao-interface` tem **25 testes de integração aprovados** e inclui os módulos do frontend no check (**25 arquivos JavaScript**). Foram reproduzidas e corrigidas duas falhas de paginação na interface. Veja [revisão detalhada](revisao-2026-12-01.md). Esses resultados são da linha de comando e da interface web do Fitinity; não representam a operação da interface gráfica do Postman nem o ensaio oral dos integrantes.
+
 ## Registro da execução
 
 | Verificação | Situação | Evidência |

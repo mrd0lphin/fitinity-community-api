@@ -45,7 +45,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Ana Demonstração\",\n  \"email\": \"{{email_a}}\",\n  \"password\": \"{{demo_password}}\"\n}",
+              "raw": "{\n  \"name\": \"Ana Demonstração\",\n  \"email\": \"{{email_a}}\",\n  \"password\": \"{{demo_password}}\",\n  \"username\": \"{{username_a}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -62,6 +62,8 @@
                   "const run = Date.now().toString() + Math.floor(Math.random() * 10000);",
                   "pm.environment.set(\"email_a\", \"ana.\" + run + \"@example.com\");",
                   "pm.environment.set(\"email_b\", \"bruno.\" + run + \"@example.com\");",
+                  "pm.environment.set(\"username_a\", \"ana_\" + run);",
+                  "pm.environment.set(\"username_b\", \"bruno_\" + run);",
                   "pm.environment.set(\"demo_password\", \"SenhaDidatica123!\");",
                   "[\"token_a\", \"token_b\", \"user_a_id\", \"user_b_id\", \"post_id\", \"comment_id\"].forEach((key) => pm.environment.unset(key));"
                 ]
@@ -75,7 +77,8 @@
                   "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
                   "pm.test(\"Envelope de sucesso\", function () { pm.expect(pm.response.json()).to.have.property(\"data\"); });",
                   "pm.test(\"Resposta não expõe hash da senha\", function () { pm.expect(pm.response.text()).not.to.include(\"password_hash\"); });",
-                  "pm.environment.set(\"user_a_id\", pm.response.json().data.id);"
+                  "pm.environment.set(\"user_a_id\", pm.response.json().data.id);",
+                  "pm.test(\"@ cadastrado\", function () { pm.expect(pm.response.json().data.username).to.eql(pm.environment.get(\"username_a\")); });"
                 ]
               }
             }
@@ -130,7 +133,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Bruno Demonstração\",\n  \"email\": \"{{email_b}}\",\n  \"password\": \"{{demo_password}}\"\n}",
+              "raw": "{\n  \"name\": \"Bruno Demonstração\",\n  \"email\": \"{{email_b}}\",\n  \"password\": \"{{demo_password}}\",\n  \"username\": \"{{username_b}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -147,7 +150,8 @@
                   "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
                   "pm.test(\"Envelope de sucesso\", function () { pm.expect(pm.response.json()).to.have.property(\"data\"); });",
                   "pm.test(\"Resposta não expõe hash da senha\", function () { pm.expect(pm.response.text()).not.to.include(\"password_hash\"); });",
-                  "pm.environment.set(\"user_b_id\", pm.response.json().data.id);"
+                  "pm.environment.set(\"user_b_id\", pm.response.json().data.id);",
+                  "pm.test(\"@ cadastrado\", function () { pm.expect(pm.response.json().data.username).to.eql(pm.environment.get(\"username_b\")); });"
                 ]
               }
             }
@@ -1082,6 +1086,81 @@
                 "exec": [
                   "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
                   "pm.test(\"Envelope de erro\", function () { const error = pm.response.json().error; pm.expect(error.code).to.be.a(\"string\"); pm.expect(error.message).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "34 - Buscar pessoa pelo @",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_a}}"
+              }
+            ],
+            "url": "{{base_url}}/api/users?q={{username_b}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Busca encontra @ e omite e-mail\", function () { const body=pm.response.json(); pm.expect(body.data).to.have.lengthOf(1); pm.expect(body.data[0].username).to.eql(pm.environment.get(\"username_b\")); pm.expect(body.data[0]).not.to.have.property(\"email\"); pm.expect(body.pagination.total).to.eql(1); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "35 - Perfil social sem e-mail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_a}}"
+              }
+            ],
+            "url": "{{base_url}}/api/users/{{username_b}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Perfil usa @ e omite e-mail\", function () { const user=pm.response.json().data; pm.expect(user.username).to.eql(pm.environment.get(\"username_b\")); pm.expect(user).not.to.have.property(\"email\"); pm.expect(user).not.to.have.property(\"password_hash\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "36 - Publicações da pessoa",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_a}}"
+              }
+            ],
+            "url": "{{base_url}}/api/users/{{username_b}}/posts"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Publicações paginadas após exclusão\", function () { const body=pm.response.json(); pm.expect(body.data).to.be.an(\"array\").that.is.empty; pm.expect(body.pagination.total).to.eql(0); });"
                 ]
               }
             }

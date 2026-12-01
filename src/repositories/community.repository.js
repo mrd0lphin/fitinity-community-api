@@ -1,7 +1,14 @@
-const USER_COLUMNS = 'id, name, email, avatar_url, created_at, updated_at';
+const USER_COLUMNS = 'id, name, username, email, avatar_url, created_at, updated_at';
+// Campos sociais são selecionados explicitamente; e-mail e credenciais nunca entram aqui.
+const PUBLIC_COLUMNS = 'u.id, u.name, u.username, u.avatar_url, u.created_at';
+const PROFILE_SELECT = `SELECT ${PUBLIC_COLUMNS},
+  (SELECT COUNT(*)::integer FROM posts p WHERE p.user_id = u.id) AS posts_count,
+  (SELECT COUNT(*)::integer FROM likes l JOIN posts p ON p.id = l.post_id WHERE p.user_id = u.id) AS likes_received,
+  (SELECT COUNT(*)::integer FROM comments c JOIN posts p ON p.id = c.post_id WHERE p.user_id = u.id) AS comments_received
+  FROM users u`;
 const POST_SELECT = `
   SELECT p.*,
-    json_build_object('id', u.id, 'name', u.name, 'avatar_url', u.avatar_url) AS author,
+    json_build_object('id', u.id, 'name', u.name, 'username', u.username, 'avatar_url', u.avatar_url) AS author,
     (SELECT COUNT(*)::integer FROM likes l WHERE l.post_id = p.id) AS likes_count,
     (SELECT COUNT(*)::integer FROM comments c WHERE c.post_id = p.id) AS comments_count,
     EXISTS (SELECT 1 FROM likes l WHERE l.post_id = p.id AND l.user_id = $1) AS liked_by_me
@@ -24,10 +31,10 @@ export function createRepository(db) {
       }
     },
 
-    async createUser({ name, email, passwordHash }) {
+    async createUser({ name, username, email, passwordHash }) {
       const { rows } = await db.query(
-        `INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3) RETURNING ${USER_COLUMNS}`,
-        [name, email, passwordHash],
+        `INSERT INTO users (name, email, password_hash, username) VALUES ($1, $2, $3, $4) RETURNING ${USER_COLUMNS}`,
+        [name, email, passwordHash, username],
       );
       return rows[0];
     },
@@ -45,8 +52,23 @@ export function createRepository(db) {
       return rows[0];
     },
 
+    async publicUserByUsername(username) {
+      const { rows } = await db.query(`${PROFILE_SELECT} WHERE u.username = $1`, [username]);
+      return rows[0];
+    },
+
+    async searchUsers({ query, limit, offset }) {
+      // Comparação literal de prefixo: _ e . no @ não se tornam curingas de SQL.
+      const [{ rows }, count] = await Promise.all([
+        db.query(`SELECT ${PUBLIC_COLUMNS} FROM users u WHERE left(u.username, length($1)) = $1
+          ORDER BY u.username LIMIT $2 OFFSET $3`, [query, limit, offset]),
+        db.query('SELECT COUNT(*)::integer AS total FROM users WHERE left(username, length($1)) = $1', [query]),
+      ]);
+      return { rows, total: count.rows[0].total };
+    },
+
     async updateUser(userId, values, client = db) {
-      const allowed = ['name', 'email', 'avatar_url'];
+      const allowed = ['name', 'username', 'email', 'avatar_url'];
       const fields = Object.keys(values).filter((field) => allowed.includes(field));
       const parameters = fields.map((field) => values[field]);
       parameters.push(userId);
@@ -70,10 +92,10 @@ export function createRepository(db) {
       return rows[0];
     },
 
-    async listPosts(userId, { limit, offset }) {
+    async listPosts(userId, { limit, offset, authorId }) {
       const [{ rows }, count] = await Promise.all([
-        db.query(`${POST_SELECT} ORDER BY p.created_at DESC, p.id DESC LIMIT $2 OFFSET $3`, [userId, limit, offset]),
-        db.query('SELECT COUNT(*)::integer AS total FROM posts'),
+        db.query(`${POST_SELECT}${authorId ? ' WHERE p.user_id = $4' : ''} ORDER BY p.created_at DESC, p.id DESC LIMIT $2 OFFSET $3`, authorId ? [userId, limit, offset, authorId] : [userId, limit, offset]),
+        db.query(`SELECT COUNT(*)::integer AS total FROM posts${authorId ? ' WHERE user_id = $1' : ''}`, authorId ? [authorId] : []),
       ]);
       return { rows, total: count.rows[0].total };
     },
@@ -124,7 +146,7 @@ export function createRepository(db) {
 
     async commentById(commentId, client = db, lock = false) {
       const { rows } = await client.query(
-        `SELECT c.*, json_build_object('id', u.id, 'name', u.name, 'avatar_url', u.avatar_url) AS author
+        `SELECT c.*, json_build_object('id', u.id, 'name', u.name, 'username', u.username, 'avatar_url', u.avatar_url) AS author
          FROM comments c JOIN users u ON u.id = c.user_id WHERE c.id = $1${lock ? ' FOR UPDATE OF c' : ''}`,
         [commentId],
       );
@@ -134,7 +156,7 @@ export function createRepository(db) {
     async listComments(postId, { limit, offset }) {
       const [{ rows }, count] = await Promise.all([
         db.query(
-          `SELECT c.*, json_build_object('id', u.id, 'name', u.name, 'avatar_url', u.avatar_url) AS author
+          `SELECT c.*, json_build_object('id', u.id, 'name', u.name, 'username', u.username, 'avatar_url', u.avatar_url) AS author
            FROM comments c JOIN users u ON u.id = c.user_id WHERE c.post_id = $1
            ORDER BY c.created_at ASC, c.id ASC LIMIT $2 OFFSET $3`, [postId, limit, offset],
         ),

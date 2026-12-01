@@ -14,6 +14,9 @@ export function createRoutes(controller, repository, config) {
   routes.patch('/users/me', controller.updateProfile);
   routes.post('/users/me/avatar', upload.single('avatar'), controller.updateAvatar);
   routes.delete('/users/me/avatar', controller.deleteAvatar);
+  routes.get('/users', controller.searchUsers);
+  routes.get('/users/:username', controller.publicProfile);
+  routes.get('/users/:username/posts', controller.userPosts);
 
   routes.post('/posts', upload.single('image'), controller.createPost);
   routes.get('/posts', controller.listPosts);

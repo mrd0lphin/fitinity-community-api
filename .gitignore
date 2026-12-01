@@ -10,3 +10,7 @@ coverage/
 .DS_Store
 tmp/
 entrega/
+
+# Capturas da validação local não integram a publicação pública.
+docs/evidencias/revisao-2026-12-01/frontend-desktop.jpg
+docs/evidencias/revisao-2026-12-01/frontend-mobile.jpg

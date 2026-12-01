@@ -39,6 +39,24 @@ export function password(value) {
   return value;
 }
 
+export function username(value) {
+  const normalized = text(value, 'username', { max: 31 }).replace(/^@/, '').toLowerCase();
+  if (!/^[a-z0-9_][a-z0-9._]{1,28}[a-z0-9_]$/.test(normalized)) {
+    invalid('O nome de usuário deve ter de 3 a 30 caracteres: letras sem acentos, números, ponto ou _. Não comece nem termine com ponto.', 'username');
+  }
+  return normalized;
+}
+
+export function userSearch(query) {
+  const { q = '', ...rest } = query;
+  if (typeof q !== 'string') invalid('Informe um nome de usuário para buscar.', 'q');
+  const normalized = q.trim().replace(/^@/, '').toLowerCase();
+  if (normalized.length > 30 || !/^[a-z0-9._]*$/.test(normalized)) {
+    invalid('Busque pelo @ com letras sem acentos, números, ponto ou _.', 'q');
+  }
+  return { ...pagination(rest), query: normalized };
+}
+
 export function id(value) {
   if (typeof value !== 'string' || !/^[1-9]\d*$/u.test(value)) {
     invalid('O identificador deve ser um número inteiro positivo.', 'id');

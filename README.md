@@ -96,7 +96,7 @@ Cadastre um usuário:
 ```sh
 curl -X POST http://127.0.0.1:3000/api/auth/register \
   -H 'Content-Type: application/json' \
-  -d '{"name":"Ana Silva","email":"ana@example.com","password":"SenhaDidatica123!"}'
+  -d '{"name":"Ana Silva","username":"ana.fitness","email":"ana@example.com","password":"SenhaDidatica123!"}'
 ```
 
 Faça login em `POST /api/auth/login` com e-mail e senha. A resposta contém `data.token`. No Swagger, clique em **Authorize** e informe esse token. Nas demais ferramentas, envie:
@@ -138,7 +138,10 @@ public/
 | Cadastro (mostra erro de e-mail duplicado) | `POST /api/auth/register` |
 | Login (mostra erro de credenciais inválidas) | `POST /api/auth/login` |
 | Restaurar a sessão salva ao abrir o site | `GET /api/users/me` |
-| Editar nome e e-mail | `PATCH /api/users/me` |
+| Editar nome, @ e e-mail privado | `PATCH /api/users/me` |
+| Pessoas: buscar pelo prefixo do @ | `GET /api/users?q=&page=&limit=` |
+| Abrir perfil social pelo avatar, nome ou @ | `GET /api/users/:username` |
+| Publicações da pessoa, paginadas por autor | `GET /api/users/:username/posts?page=&limit=` |
 | Enviar / trocar foto de perfil | `POST /api/users/me/avatar` |
 | Remover foto de perfil | `DELETE /api/users/me/avatar` |
 | Criar publicação com texto e imagem opcional | `POST /api/posts` |
@@ -159,7 +162,23 @@ public/
 - **Recursos apenas do navegador:** a API não possui esses recursos, por isso eles não usam o backend:
   - *Salvos* e o *contador de água* ficam no `localStorage`.
   - As *categorias* (Corrida, Força, Natureza, Bem-estar) são deduzidas por hashtags e palavras do texto.
-  - A *busca* e “Minhas publicações” filtram as publicações carregadas, porque a API não tem filtro por autor.
+  - A busca de publicações e as categorias filtram publicações carregadas. “Minhas publicações”, Explorar e estatísticas da tela pessoal percorrem até 30 páginas de 100 registros. A busca de Pessoas, o perfil social e suas publicações consultam o servidor com paginação e filtro por autor.
+
+### @ e privacidade do e-mail
+
+O cadastro da interface pede um @ único, editável em **Meu perfil → Editar perfil**. Use de 3 a 30 caracteres: letras sem acentos, números, ponto ou `_`; não comece nem termine com ponto. O identificador é salvo em minúsculas. A tela **Pessoas** busca pelo início do @, inclusive contas sem publicações. Avatares e nomes em publicações e comentários levam ao perfil social.
+
+O e-mail permanece no login e nas configurações da própria conta, identificado como privado. As respostas sociais da API usam uma seleção explícita de campos sem e-mail ou credenciais. Perfis sociais e busca exigem JWT. Imagens enviadas continuam públicas como no projeto original.
+
+Execute `npm run db:migrate` antes de iniciar a versão atualizada. A migração `002_usernames.sql` preserva contas e conteúdo existentes e atribui `fitinity_ID` às contas antigas, sem derivar o @ do e-mail. Cada titular pode personalizá-lo. Clientes antigos que omitem `username` no cadastro recebem um identificador neutro automático.
+
+## Revisão local de 01/12/2026
+
+Base oficial: commit `7370133` (merge do frontend da equipe). A branch local `codex/revisao-interface` corrige a paginação após excluir publicações e a repetição de comentários recém-enviados ao carregar mais. A paisagem e o logotipo da versão visual anterior foram reaproveitados, mantendo a estrutura do frontend da equipe.
+
+`npm run check` inclui agora os três módulos do frontend: **25 arquivos JavaScript** validados. A suíte atual tem **32 testes de integração aprovados**, incluindo privacidade, @ único, busca, perfis sociais e migração de contas antigas. O Postman CLI aprovou **48 requisições e 113 asserções** na coleção atualizada. A [revisão detalhada](docs/revisao-2026-12-01.md) registra os casos reproduzidos e a preparação local.
+
+A paisagem `public/img/aero-landscape.jpg` e o SVG da marca foram reutilizados dos assets originais do projeto local com autorização do aluno. A paisagem foi gerada anteriormente por ferramenta de geração de imagens; o logotipo é um SVG próprio. Não foi importado um template do Figma nesta revisão.
 
 ## Testar
 
@@ -223,7 +242,7 @@ O Git local foi inicializado na branch `main`, com os arquivos preparados para o
 
 ### Pacote para entrega
 
-O arquivo `entrega/fitinity-community-api.zip` reúne código, lockfile, migrations, coleção do Postman, documentação e evidências. O pacote exclui `.env`, dependências, banco local, imagens enviadas e metadados `.git`. Após extrair, siga a preparação do ambiente neste README. Para versionar a cópia extraída, execute `git init -b main` antes dos comandos abaixo. O ZIP complementa a entrega; o professor também exige o endereço do repositório GitHub.
+O arquivo `entrega/fitinity-community-revisado.zip` reúne código, lockfile, migrations, coleção do Postman, documentação e evidências. O pacote exclui `.env`, dependências, banco local, imagens enviadas e metadados `.git`. Após extrair, siga a preparação do ambiente neste README. Para versionar a cópia extraída, execute `git init -b main` antes dos comandos abaixo. O ZIP complementa a entrega; o professor também exige o endereço do repositório GitHub.
 
 ### Identidade e publicação
 

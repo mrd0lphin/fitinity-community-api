@@ -119,6 +119,158 @@ describe('API Fitinity Community — integração com PostgreSQL real', { concur
     await request(app).get('/health').expect(200);
   });
 
+  it('entrega a interface e seus arquivos sem expor o servidor ou liberar a API privada', async () => {
+    const response = await request(app).get('/').expect(200).expect('Content-Type', /html/);
+    assert.match(response.text, /lang="pt-BR"/);
+    assert.match(response.text, /src="js\/app.js"/);
+    for (const file of ['/js/app.js', '/js/api.js', '/js/ui.js']) {
+      await request(app).get(file).expect(200).expect('Content-Type', /javascript/);
+    }
+    await request(app).get('/css/styles.css').expect(200).expect('Content-Type', /css/);
+    await request(app).get('/img/aero-landscape.jpg').expect(200).expect('Content-Type', /image\/jpeg/);
+    await request(app).get('/api/posts').expect(401);
+    await request(app).get('/.env').expect(404);
+    await request(app).get('/src/server.js').expect(404);
+  });
+
+  it('cadastra @ normalizado e impede nomes de usuário duplicados em cadastro e atualização', async () => {
+    const created = await request(app).post('/api/auth/register')
+      .send({ name: 'Alice', username: ' @ALICE.FIT ', email: 'alice@example.com', password }).expect(201);
+    assert.equal(created.body.data.username, 'alice.fit');
+    const duplicate = await request(app).post('/api/auth/register')
+      .send({ name: 'Outra pessoa', username: 'ALICE.FIT', email: 'other@example.com', password }).expect(409);
+    assert.equal(duplicate.body.error.details.field, 'username');
+    const bob = await user('bob@example.com', 'Bruno');
+    const conflict = await authenticated('patch', '/api/users/me', bob.token).send({ username: '@ALICE.FIT' }).expect(409);
+    assert.equal(conflict.body.error.details.field, 'username');
+    const updated = await authenticated('patch', '/api/users/me', bob.token).send({ username: '@BRUNO_FIT' }).expect(200);
+    assert.equal(updated.body.data.username, 'bruno_fit');
+    assert.equal(updated.body.data.email, 'bob@example.com');
+    assert.equal((await authenticated('get', '/api/users/me', bob.token).expect(200)).body.data.username, 'bruno_fit');
+    await authenticated('get', `/api/users/${bob.username}`, bob.token).expect(404);
+    await authenticated('get', '/api/users/bruno_fit', bob.token).expect(200);
+    const record = await db.query('SELECT id FROM users WHERE username = $1', ['alice.fit']);
+    assert.equal(record.rows[0].id, created.body.data.id);
+  });
+
+  it('valida o @ no servidor e mantém compatibilidade com cadastro sem username', async () => {
+    for (const username of ['', 'aa', '.alice', 'alice.', 'a b c', 'alícé', 'alice@example.com', 'a'.repeat(31), null, 123]) {
+      const invalid = await request(app).post('/api/auth/register')
+        .send({ name: 'Alice', email: 'alice@example.com', username, password }).expect(400);
+      assert.equal(invalid.body.error.details.field, 'username');
+    }
+    const alice = await user();
+    assert.match(alice.username, /^fitinity_[a-f0-9]{16}$/);
+    assert.ok(!alice.username.includes('alice'));
+    const invalid = await authenticated('patch', '/api/users/me', alice.token).send({ username: '../alice' }).expect(400);
+    assert.equal(invalid.body.error.details.field, 'username');
+    const { rows: [record] } = await db.query('SELECT username FROM users WHERE id = $1', [alice.id]);
+    assert.equal(record.username, alice.username);
+  });
+
+  it('garante unicidade do @ em dois cadastros simultâneos', async () => {
+    const results = await Promise.all(['one', 'two'].map(label => request(app).post('/api/auth/register')
+      .send({ name: label, username: 'mesmo.usuario', email: `${label}@example.com`, password })));
+    assert.deepEqual(results.map(r => r.status).sort(), [201, 409]);
+    assert.equal((await db.query('SELECT count(*)::integer AS total FROM users WHERE username = $1', ['mesmo.usuario'])).rows[0].total, 1);
+  });
+
+  it('busca pessoas pelo @ mesmo sem publicações, com prefixo literal e paginação', async () => {
+    const viewer = await user();
+    for (const username of ['a_b', 'axb', 'a.b']) {
+      await request(app).post('/api/auth/register')
+        .send({ name: username, username, email: `${username}@example.com`, password }).expect(201);
+    }
+    const first = await authenticated('get', '/api/users?q=@A&limit=1', viewer.token).expect(200);
+    assert.equal(first.body.data.length, 1);
+    assert.deepEqual(first.body.pagination, { page: 1, limit: 1, total: 3, totalPages: 3 });
+    const second = await authenticated('get', '/api/users?q=a&page=2&limit=1', viewer.token).expect(200);
+    assert.notEqual(first.body.data[0].id, second.body.data[0].id);
+    const literal = await authenticated('get', '/api/users?q=a_', viewer.token).expect(200);
+    assert.deepEqual(literal.body.data.map(u => u.username), ['a_b']);
+    const dot = await authenticated('get', '/api/users?q=a.', viewer.token).expect(200);
+    assert.deepEqual(dot.body.data.map(u => u.username), ['a.b']);
+    const profile = await authenticated('get', '/api/users/a_b', viewer.token).expect(200);
+    assert.equal(profile.body.data.posts_count, 0);
+    assert.deepEqual((await authenticated('get', '/api/users/a_b/posts', viewer.token).expect(200)).body.data, []);
+    for (const query of ['q=alice%40example.com', 'q=%25', 'q[]=a', 'q=a&email=other', 'limit=0']) {
+      await authenticated('get', `/api/users?${query}`, viewer.token).expect(400);
+    }
+  });
+
+  it('não divulga e-mails nem credenciais em busca, perfil social, posts ou comentários', async () => {
+    const alice = await user();
+    const bob = await user('email-privado-do-bob@example.com', 'Bruno');
+    const post = await createPost(bob.token, 'Meu treino');
+    await authenticated('post', `/api/posts/${post.id}/comments`, alice.token).send({ content: 'Bom treino!' }).expect(201);
+    await authenticated('post', `/api/posts/${post.id}/likes`, alice.token).expect(201);
+    const routes = ['/api/users', `/api/users/${bob.username}`, `/api/users/${bob.username}/posts`, '/api/posts', `/api/posts/${post.id}`, `/api/posts/${post.id}/comments`];
+    for (const route of routes) {
+      const result = await authenticated('get', route, alice.token).expect(200);
+      const inspect = value => {
+        if (!value || typeof value !== 'object') return;
+        for (const key of Object.keys(value)) assert.ok(!['email', 'password', 'password_hash', 'token'].includes(key), `${route} expôs ${key}`);
+        Object.values(value).forEach(inspect);
+      };
+      inspect(result.body);
+      assert.ok(!JSON.stringify(result.body).includes('email-privado-do-bob'));
+    }
+    const profile = await authenticated('get', `/api/users/${bob.username}`, alice.token).expect(200);
+    assert.equal(profile.body.data.posts_count, 1);
+    assert.equal(profile.body.data.likes_received, 1);
+    assert.equal(profile.body.data.comments_received, 1);
+    const publicPost = await authenticated('get', `/api/posts/${post.id}`, alice.token).expect(200);
+    assert.equal(publicPost.body.data.author.username, bob.username);
+    const comment = await authenticated('get', `/api/posts/${post.id}/comments`, alice.token).expect(200);
+    assert.equal(comment.body.data[0].author.username, alice.username);
+    const me = await authenticated('get', '/api/users/me', alice.token).expect(200);
+    assert.equal(me.body.data.email, 'alice@example.com');
+    assert.ok(!JSON.stringify(me.body).includes(bob.email));
+    for (const route of ['/api/users', `/api/users/${bob.username}`, `/api/users/${bob.username}/posts`]) await request(app).get(route).expect(401);
+    await authenticated('patch', `/api/users/${bob.username}`, alice.token).send({ email: 'invasor@example.com' }).expect(404);
+  });
+
+  it('pagina somente posts do perfil consultado e mantém liked_by_me relativo ao visitante', async () => {
+    const alice = await user();
+    const bob = await user('bob@example.com');
+    const older = await createPost(bob.token, 'Primeiro post');
+    const newer = await createPost(bob.token, 'Segundo post');
+    await createPost(alice.token, 'Não pertence ao Bruno');
+    await authenticated('post', `/api/posts/${newer.id}/likes`, alice.token).expect(201);
+    const first = await authenticated('get', `/api/users/${bob.username}/posts?limit=1`, alice.token).expect(200);
+    assert.equal(first.body.data[0].id, newer.id);
+    assert.equal(first.body.data[0].liked_by_me, true);
+    assert.equal(first.body.pagination.total, 2);
+    const second = await authenticated('get', `/api/users/${bob.username}/posts?page=2&limit=1`, alice.token).expect(200);
+    assert.equal(second.body.data[0].id, older.id);
+    assert.equal(second.body.data[0].liked_by_me, false);
+    await authenticated('get', '/api/users/usuario_inexistente/posts', alice.token).expect(404);
+    await authenticated('get', '/api/users/usuario_inexistente', alice.token).expect(404);
+  });
+
+  it('migra contas antigas sem usar e-mail no @ e preserva senhas, IDs e relações', async () => {
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('CREATE SCHEMA migration_probe');
+      await client.query('SET LOCAL search_path TO migration_probe');
+      await client.query(await readFile(new URL('../database/migrations/001_initial.sql', import.meta.url), 'utf8'));
+      const hash = await bcrypt.hash(password, 4);
+      const { rows: [legacy] } = await client.query('INSERT INTO users (name, email, password_hash) VALUES ($1,$2,$3) RETURNING id', ['Conta Antiga', 'segredo-pessoal@example.com', hash]);
+      await client.query('INSERT INTO posts (user_id, content) VALUES ($1,$2)', [legacy.id, 'Conteúdo preservado']);
+      await client.query(await readFile(new URL('../database/migrations/002_usernames.sql', import.meta.url), 'utf8'));
+      const { rows: [saved] } = await client.query('SELECT * FROM users WHERE id = $1', [legacy.id]);
+      assert.equal(saved.username, `fitinity_${legacy.id}`);
+      assert.ok(!saved.username.includes('segredo'));
+      assert.equal(saved.email, 'segredo-pessoal@example.com');
+      assert.equal(saved.password_hash, hash);
+      assert.equal(await bcrypt.compare(password, saved.password_hash), true);
+      assert.equal((await client.query('SELECT user_id FROM posts')).rows[0].user_id, legacy.id);
+      const generated = await client.query('INSERT INTO users (name, email, password_hash) VALUES ($1,$2,$3) RETURNING username', ['Conta Legada', 'outra@example.com', hash]);
+      assert.match(generated.rows[0].username, /^fitinity_[a-f0-9]{16}$/);
+    } finally { await client.query('ROLLBACK'); client.release(); }
+  });
+
   it('cadastra usuário, normaliza e-mail e persiste apenas o hash bcrypt', async () => {
     const profile = await register('  ALICE@Example.COM  ', 'Alice Silva');
     assert.equal(profile.name, 'Alice Silva');

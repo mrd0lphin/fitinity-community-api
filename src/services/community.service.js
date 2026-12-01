@@ -1,5 +1,6 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import { randomBytes } from 'node:crypto';
 import { ApiError, forbidden, notFound } from '../utils/api-error.js';
 
 export function createService(repository, images, config) {
@@ -31,9 +32,9 @@ export function createService(repository, images, config) {
   };
 
   return {
-    async register({ name, email, password }) {
+    async register({ name, email, password, username = `fitinity_${randomBytes(8).toString('hex')}` }) {
       const passwordHash = await bcrypt.hash(password, config.bcryptRounds);
-      return repository.createUser({ name, email, passwordHash });
+      return repository.createUser({ name, username, email, passwordHash });
     },
 
     async login({ email, password }) {
@@ -51,6 +52,22 @@ export function createService(repository, images, config) {
 
     updateProfile(userId, values) {
       return repository.updateUser(userId, values);
+    },
+
+    searchUsers(options) {
+      return repository.searchUsers(options);
+    },
+
+    async publicProfile(username) {
+      const profile = await repository.publicUserByUsername(username);
+      if (!profile) throw notFound('Perfil não encontrado.');
+      return profile;
+    },
+
+    async userPosts(username, viewerId, options) {
+      const profile = await repository.publicUserByUsername(username);
+      if (!profile) throw notFound('Perfil não encontrado.');
+      return repository.listPosts(viewerId, { ...options, authorId: profile.id });
     },
 
     async updateAvatar(userId, file) {

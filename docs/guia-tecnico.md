@@ -81,4 +81,4 @@ Antes da apresentação, cada integrante deve executar um fluxo completo e conse
 
 ## Limites conhecidos
 
-O protótipo do Figma não foi inspecionado. A aplicação usa imagens em disco local e um único servidor; múltiplas instâncias exigiriam armazenamento compartilhado. Não há frontend, recuperação de senha, moderação ou deploy exigido. A URL remota do GitHub deve ser adicionada quando a publicação for realizada.
+O protótipo do Figma não foi inspecionado. A aplicação usa imagens em disco local e um único servidor; múltiplas instâncias exigiriam armazenamento compartilhado. Há um frontend adicional em public/, servido na mesma origem da API. Não há recuperação de senha ou moderação administrativa. O deploy depende de exigência do professor. O repositório público está indicado no README.

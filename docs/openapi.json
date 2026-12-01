@@ -3,7 +3,7 @@
   "info": {
     "title": "Fitinity Community API",
     "version": "1.0.0",
-    "description": "Backend acadêmico em Node.js, Express e PostgreSQL. Respostas de sucesso usam data; erros usam error. Imagens retornam caminhos relativos /uploads/arquivo.ext, acessíveis no mesmo host. Sem frontend próprio."
+    "description": "Backend acadêmico em Node.js, Express e PostgreSQL. Respostas de sucesso usam data; erros usam error. Imagens retornam caminhos relativos /uploads/arquivo.ext, acessíveis no mesmo host. Frontend adicional disponível na raiz do servidor."
   },
   "servers": [
     {
@@ -218,7 +218,7 @@
           "Perfil"
         ],
         "operationId": "updateMe",
-        "summary": "Atualizar nome ou e-mail do próprio perfil",
+        "summary": "Atualizar nome, @ ou e-mail do próprio perfil",
         "description": "Senha, id e autoria não são editáveis por esta rota.",
         "requestBody": {
           "required": true,
@@ -934,6 +934,210 @@
           }
         }
       }
+    },
+    "/api/users": {
+      "get": {
+        "tags": [
+          "Perfil"
+        ],
+        "operationId": "searchUsers",
+        "summary": "Buscar pessoas pelo @",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 31,
+              "example": "@ana"
+            },
+            "description": "Até 30 caracteres sem o @ opcional. Letras ASCII, números, ponto ou _."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "maximum": 1000000
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de resultados.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "pagination"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PublicUser"
+                      }
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          }
+        },
+        "description": "Prefixo literal do username, sem diferenciar maiúsculas/minúsculas; aceita @ inicial. q vazio lista pessoas por username. Não busca por e-mail. Todos os resultados omitem e-mail e credenciais."
+      }
+    },
+    "/api/users/{username}": {
+      "get": {
+        "tags": [
+          "Perfil"
+        ],
+        "operationId": "publicProfile",
+        "summary": "Consultar perfil social pelo @",
+        "description": "Exige JWT e não retorna e-mail, inclusive ao consultar o próprio perfil.",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "ana.fitness"
+            },
+            "description": "Nome de usuário; aceita @ opcional e normaliza para minúsculas."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação realizada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PublicProfile"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          }
+        }
+      }
+    },
+    "/api/users/{username}/posts": {
+      "get": {
+        "tags": [
+          "Perfil"
+        ],
+        "operationId": "userPosts",
+        "summary": "Listar publicações de uma pessoa",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "ana.fitness"
+            },
+            "description": "Nome de usuário; aceita @ opcional e normaliza para minúsculas."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "maximum": 1000000
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de resultados.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "pagination"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Post"
+                      }
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          }
+        },
+        "description": "Filtradas pelo autor no servidor, com paginação por data/id. liked_by_me corresponde ao visitante autenticado. Autores não incluem e-mail."
+      }
     }
   },
   "components": {
@@ -953,7 +1157,8 @@
           "email",
           "avatar_url",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "username"
         ],
         "properties": {
           "id": {
@@ -982,8 +1187,17 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "username": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 30,
+            "pattern": "^[a-z0-9_][a-z0-9._]{1,28}[a-z0-9_]$",
+            "example": "ana.fitness",
+            "description": "Identificador público único em minúsculas, sem o @."
           }
-        }
+        },
+        "description": "Dados privados da própria conta. O e-mail só é retornado no cadastro, login e operações do titular."
       },
       "Post": {
         "type": "object",
@@ -1212,6 +1426,12 @@
             "minLength": 8,
             "description": "Mínimo de 8 caracteres e máximo de 72 bytes UTF-8 (limite do bcrypt).",
             "example": "SenhaDidatica123!"
+          },
+          "username": {
+            "type": "string",
+            "maxLength": 31,
+            "example": "ana.fitness",
+            "description": "De 3 a 30 caracteres sem contar @ opcional; letras ASCII, números, ponto ou _. Não começa/termina com ponto. Normalizado para minúsculas. Se omitido, a API gera um identificador neutro para compatibilidade com clientes anteriores."
           }
         }
       },
@@ -1249,6 +1469,12 @@
             "type": "string",
             "format": "email",
             "maxLength": 254
+          },
+          "username": {
+            "type": "string",
+            "maxLength": 31,
+            "example": "ana.fitness",
+            "description": "De 3 a 30 caracteres sem contar @ opcional; letras ASCII, números, ponto ou _. Não começa/termina com ponto. Normalizado para minúsculas. Alterável somente pelo titular; duplicado retorna 409."
           }
         }
       },
@@ -1324,7 +1550,8 @@
         "required": [
           "id",
           "name",
-          "avatar_url"
+          "avatar_url",
+          "username"
         ],
         "properties": {
           "id": {
@@ -1340,8 +1567,87 @@
             "type": "string",
             "nullable": true,
             "example": null
+          },
+          "username": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 30,
+            "pattern": "^[a-z0-9_][a-z0-9._]{1,28}[a-z0-9_]$",
+            "example": "ana.fitness",
+            "description": "Identificador público único em minúsculas, sem o @."
           }
         }
+      },
+      "PublicUser": {
+        "type": "object",
+        "description": "Perfil social sem e-mail ou credenciais; exige autenticação para consulta.",
+        "required": [
+          "id",
+          "name",
+          "username",
+          "avatar_url",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "example": "Ana Silva"
+          },
+          "username": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 30,
+            "pattern": "^[a-z0-9_][a-z0-9._]{1,28}[a-z0-9_]$",
+            "example": "ana.fitness",
+            "description": "Identificador público único em minúsculas, sem o @."
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PublicProfile": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PublicUser"
+          },
+          {
+            "type": "object",
+            "required": [
+              "posts_count",
+              "likes_received",
+              "comments_received"
+            ],
+            "properties": {
+              "posts_count": {
+                "type": "integer",
+                "minimum": 0,
+                "example": 1
+              },
+              "likes_received": {
+                "type": "integer",
+                "minimum": 0,
+                "example": 1
+              },
+              "comments_received": {
+                "type": "integer",
+                "minimum": 0,
+                "example": 1
+              }
+            }
+          }
+        ]
       }
     },
     "responses": {

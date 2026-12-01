@@ -1,4 +1,4 @@
-import { bodyFields, boolean, email, id, invalid, pagination, password, text } from '../utils/validation.js';
+import { bodyFields, boolean, email, id, invalid, pagination, password, text, username, userSearch } from '../utils/validation.js';
 
 const paginated = ({ rows, total }, { page, limit }) => ({
   data: rows,
@@ -8,10 +8,11 @@ const paginated = ({ rows, total }, { page, limit }) => ({
 export function createController(service) {
   return {
     async register(req, res) {
-      const body = bodyFields(req.body, ['name', 'email', 'password']);
+      const body = bodyFields(req.body, ['name', 'username', 'email', 'password']);
       const user = await service.register({
         name: text(body.name, 'name', { min: 2, max: 100 }),
         email: email(body.email), password: password(body.password),
+        username: Object.hasOwn(body, 'username') ? username(body.username) : undefined,
       });
       res.status(201).json({ data: user });
     },
@@ -29,12 +30,27 @@ export function createController(service) {
       res.json({ data: req.user });
     },
 
+    async searchUsers(req, res) {
+      const options = userSearch(req.query);
+      res.json(paginated(await service.searchUsers(options), options));
+    },
+
+    async publicProfile(req, res) {
+      res.json({ data: await service.publicProfile(username(req.params.username)) });
+    },
+
+    async userPosts(req, res) {
+      const options = pagination(req.query);
+      res.json(paginated(await service.userPosts(username(req.params.username), req.user.id, options), options));
+    },
+
     async updateProfile(req, res) {
-      const body = bodyFields(req.body, ['name', 'email']);
+      const body = bodyFields(req.body, ['name', 'username', 'email']);
       const values = {};
       if (Object.hasOwn(body, 'name')) values.name = text(body.name, 'name', { min: 2, max: 100 });
       if (Object.hasOwn(body, 'email')) values.email = email(body.email);
-      if (!Object.keys(values).length) invalid('Informe name ou email para atualizar o perfil.');
+      if (Object.hasOwn(body, 'username')) values.username = username(body.username);
+      if (!Object.keys(values).length) invalid('Informe name, username ou email para atualizar o perfil.');
       res.json({ data: await service.updateProfile(req.user.id, values) });
     },
 

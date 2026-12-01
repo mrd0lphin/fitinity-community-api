@@ -79,6 +79,9 @@ export const api = {
 
   // 4.2 Perfil e upload
   me: () => request('GET', '/users/me').then((r) => r.data),
+  searchUsers: (q = '', { page = 1, limit = 20 } = {}) => request('GET', `/users?${qs({ q, page, limit })}`),
+  publicUser: (username) => request('GET', `/users/${encodeURIComponent(username)}`).then((r) => r.data),
+  userPosts: (username, { page = 1, limit = 10 } = {}) => request('GET', `/users/${encodeURIComponent(username)}/posts?${qs({ page, limit })}`),
   updateMe: (data) => request('PATCH', '/users/me', data).then((r) => r.data),
   uploadAvatar(file) {
     const form = new FormData();

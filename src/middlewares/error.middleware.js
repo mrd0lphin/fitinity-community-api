@@ -13,7 +13,11 @@ export function errorHandler(error, req, res, next) {
   } else if (error.type === 'entity.parse.failed') {
     failure = new ApiError(400, 'VALIDATION_ERROR', 'O corpo JSON é inválido.');
   } else if (error.code === '23505') {
-    failure = new ApiError(409, 'CONFLICT', 'Já existe um registro com esses dados.');
+    failure = error.constraint === 'users_username_key'
+      ? new ApiError(409, 'CONFLICT', 'Este @nome de usuário já está em uso.', { field: 'username' })
+      : error.constraint === 'users_email_key'
+        ? new ApiError(409, 'CONFLICT', 'Este e-mail já está em uso.', { field: 'email' })
+        : new ApiError(409, 'CONFLICT', 'Já existe um registro com esses dados.');
   } else if (error.code === '23503') {
     failure = new ApiError(404, 'NOT_FOUND', 'O recurso relacionado não foi encontrado.');
   } else if (error.code === '23514' || error.code === '22001' || error.code === '22P02') {

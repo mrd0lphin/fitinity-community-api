@@ -3,7 +3,7 @@
 import { api, session, onUnauthorized } from './api.js';
 import {
   esc, icon, avatar, timeAgo, fullDate, toast, openModal, confirmDialog, busy,
-  firstName, closeTopModal, hasModal, closeAllModals,
+  firstName, closeTopModal, hasModal, closeAllModals, userLink, userHandle,
 } from './ui.js';
 
 const PAGE_SIZE = 10;
@@ -25,6 +25,8 @@ const VIEWS = {
   explorar: { crumb: 'Explorar', subtitle: 'Descubra o movimento da comunidade.' },
   salvos: { crumb: 'Salvos', subtitle: 'Inspirações guardadas para rever depois.', tab: 'saved' },
   perfil: { crumb: 'Meu perfil', subtitle: 'O seu espaço na comunidade.', tab: 'mine' },
+  pessoas: { crumb: 'Pessoas', subtitle: 'Encontre seu próximo incentivo. Busque pelo @ de alguém.' },
+  usuario: { crumb: 'Perfil da comunidade', subtitle: 'Conheça quem se movimenta com você.' },
 };
 
 const state = {
@@ -38,6 +40,8 @@ const state = {
   all: null, // todas as publicações (usado em "Minhas publicações", Explorar e estatísticas)
   allPromise: null,
   saved: [],
+  people: { users: [], page: 0, totalPages: 1, loading: false, error: '', request: 0 },
+  member: null,
 };
 const cache = new Map(); // id -> publicação mais recente conhecida
 const commentCache = new Map();
@@ -68,7 +72,7 @@ function matchesFilters(post) {
   if (state.category !== 'all' && categoryOf(post)?.id !== state.category) return false;
   if (state.search) {
     const q = normalize(state.search);
-    if (!normalize(post.content).includes(q) && !normalize(post.author?.name).includes(q)) return false;
+    if (!normalize(post.content).includes(q) && !normalize(`${post.author?.name} @${post.author?.username}`).includes(q)) return false;
   }
   return true;
 }
@@ -77,6 +81,108 @@ function sortPosts(list) {
   if (state.sort === 'popular') sorted.sort((a, b) => (b.likes_count + b.comments_count) - (a.likes_count + a.comments_count) || b.id - a.id);
   else sorted.sort((a, b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
   return sorted;
+}
+
+/* =============================== PESSOAS E PERFIS SOCIAIS =============================== */
+const usernameHint = 'Escolha de 3 a 30 caracteres: letras sem acentos, números, ponto ou _. Não comece nem termine com ponto.';
+const validUsername = (value) => /^[a-z0-9_][a-z0-9._]{1,28}[a-z0-9_]$/.test(value);
+
+function peopleResults() {
+  const root = $('#people-results');
+  if (!root || state.view !== 'pessoas') return;
+  const people = state.people;
+  root.setAttribute('aria-busy', String(people.loading));
+  if (people.loading && !people.users.length) root.innerHTML = skeletons(1);
+  else if (people.error) root.innerHTML = emptyState('Não foi possível buscar', people.error);
+  else root.innerHTML = people.users.length ? people.users.map(user => userLink(user,
+    `${avatar(user, 'md')}<div><strong>${esc(user.name)}</strong><span>${userHandle(user)}</span></div>${icon('chevron')}`,
+    'card person-card')).join('') : emptyState('Nenhuma pessoa encontrada', 'Tente outro @nome de usuário.');
+  $('#list-foot').innerHTML = people.loading ? '<p class="muted small">Buscando pessoas…</p>'
+    : people.page < people.totalPages ? '<button class="btn btn-soft" data-action="more-people">Carregar mais pessoas</button>' : '';
+}
+
+async function loadPeople(append = false) {
+  if (!state.me || state.view !== 'pessoas' || (append && state.people.loading)) return;
+  const people = state.people;
+  const request = ++people.request;
+  const viewerId = state.me.id;
+  const query = state.search;
+  const page = append ? people.page + 1 : 1;
+  if (!append) { people.users = []; people.page = 0; people.totalPages = 1; }
+  people.loading = true; people.error = ''; peopleResults();
+  try {
+    const result = await api.searchUsers(query, { page, limit: 20 });
+    if (request !== people.request || state.me?.id !== viewerId || state.view !== 'pessoas') return;
+    people.users = append ? [...people.users, ...result.data] : result.data;
+    people.page = result.pagination.page; people.totalPages = result.pagination.totalPages;
+  } catch (error) {
+    if (request !== people.request || state.me?.id !== viewerId) return;
+    people.error = error.message;
+  } finally {
+    if (request === people.request && state.me?.id === viewerId && state.view === 'pessoas') {
+      people.loading = false; peopleResults();
+    }
+  }
+}
+
+function publicStats(profile) {
+  return `<div class="stat"><strong>${profile.posts_count}</strong><span>publicações</span></div>
+    <div class="stat"><strong>${profile.likes_received}</strong><span>curtidas recebidas</span></div>
+    <div class="stat"><strong>${profile.comments_received}</strong><span>comentários recebidos</span></div>`;
+}
+
+function renderMemberView() {
+  if (state.view !== 'usuario' || !state.member) return;
+  $('#crumb-current').textContent = 'Perfil da comunidade';
+  $$('[data-nav]').forEach(a => a.classList.remove('is-active'));
+  const profile = state.member.profile;
+  const header = profile ? `<section class="card profile-card" aria-label="Perfil de @${esc(profile.username)}">
+    <div class="profile-top">${avatar(profile, 'xl')}<div class="profile-info"><h2>${esc(profile.name)}</h2>
+      <p class="profile-handle">${userHandle(profile)}</p><p class="muted">Na comunidade desde ${esc(new Date(profile.created_at).toLocaleDateString('pt-BR', {month:'long', year:'numeric'}))}</p></div></div>
+    ${profile.id === state.me.id ? '<div class="profile-actions"><button class="btn btn-soft btn-sm" data-action="edit-profile">Editar meu perfil</button></div>' : ''}
+    <div class="stats public-stats" id="member-stats">${publicStats(profile)}</div></section>` : '';
+  $('#view').innerHTML = `${greet(VIEWS.usuario.subtitle)}<a class="link member-back" href="#/pessoas">← Voltar para pessoas</a>${header}
+    <h3>Publicações ${profile ? `de ${userHandle(profile)}` : ''}</h3><div id="member-posts" class="posts"></div><div id="member-foot" class="load-more"></div>`;
+  renderMemberList();
+}
+
+function renderMemberList() {
+  const member = state.member;
+  const root = $('#member-posts');
+  if (!member || !root || state.view !== 'usuario') return;
+  if (!member.page && !member.loading && !member.error) return loadMemberPage();
+  if (member.loading && !member.posts.length) root.innerHTML = skeletons();
+  else if (member.error) root.innerHTML = `<div class="card empty"><h4>Não foi possível abrir o perfil</h4><p>${esc(member.error)}</p><button class="btn btn-soft" data-action="retry-member">Tentar novamente</button></div>`;
+  else {
+    const posts = sortPosts(member.posts).filter(matchesFilters);
+    root.innerHTML = posts.length ? posts.map(renderPostCard).join('') : emptyState('Nenhuma publicação por aqui', state.search ? 'Tente outro termo de busca.' : 'Os próximos momentos desta pessoa aparecerão aqui.');
+  }
+  $('#member-foot').innerHTML = member.page < member.totalPages && !member.error ? `<button class="btn btn-soft" data-action="more-member" ${member.loading ? 'disabled' : ''}>${member.loading ? 'Carregando…' : 'Carregar mais publicações'}</button>` : '';
+}
+
+async function loadMemberPage(append = false) {
+  const member = state.member;
+  if (!member || member.loading || !state.me) return;
+  const viewerId = state.me.id;
+  const page = append ? member.page + 1 : 1;
+  member.loading = true; member.error = '';
+  renderMemberView();
+  try {
+    const [profile, result] = await Promise.all([
+      api.publicUser(member.username), api.userPosts(member.username, {page, limit: PAGE_SIZE}),
+    ]);
+    if (state.member !== member || state.me?.id !== viewerId) return;
+    member.profile = profile;
+    member.posts = append ? [...member.posts, ...result.data] : result.data;
+    member.page = result.pagination.page; member.totalPages = result.pagination.totalPages;
+    member.posts.forEach(post => cache.set(post.id, post));
+  } catch (error) {
+    if (state.member !== member || state.me?.id !== viewerId) return;
+    member.error = error.message;
+  } finally {
+    member.loading = false;
+    if (state.member === member && state.me?.id === viewerId && state.view === 'usuario') renderMemberView();
+  }
 }
 
 /* =============================== RENDERIZAÇÃO: POSTS =============================== */
@@ -90,9 +196,10 @@ function renderPostMain(post) {
   const saved = isSaved(post.id);
   return `
     <header class="post-head">
-      ${avatar(post.author, 'md')}
+      ${userLink(post.author, avatar(post.author, 'md'), 'avatar-link')}
       <div class="post-who">
-        <strong>${esc(post.author?.name)}${isMine(post) ? ' <span class="muted small">(você)</span>' : ''}</strong>
+        <strong>${userLink(post.author, esc(post.author?.name))}${isMine(post) ? ' <span class="muted small">(você)</span>' : ''}</strong>
+        <span class="member-handle">${userLink(post.author, userHandle(post.author))}</span>
         <span class="post-meta">
           <time datetime="${esc(post.created_at)}" title="${esc(fullDate(post.created_at))}">${esc(timeAgo(post.created_at))}</time>
           · ${icon('globe')} Comunidade
@@ -142,6 +249,12 @@ function updatePost(post) {
   replace(state.feed.posts);
   replace(state.all);
   replace(state.saved);
+  const previous = state.member?.posts.find(p => p.id === post.id);
+  if (previous && state.member.profile) {
+    state.member.profile.likes_received += post.likes_count - previous.likes_count;
+    state.member.profile.comments_received += post.comments_count - previous.comments_count;
+  }
+  replace(state.member?.posts);
   $$(`[data-post-id="${post.id}"] > .post-main`).forEach((el) => { el.innerHTML = renderPostMain(post); });
   $$(`[data-tile-id="${post.id}"]`).forEach((el) => { el.outerHTML = renderTile(post); });
   refreshSidePanels();
@@ -152,23 +265,29 @@ function addPost(post) {
   state.feed.posts.unshift(post);
   state.feed.total += 1;
   state.all?.unshift(post);
+  if (state.member?.profile?.id === post.user_id) {
+    // A inserção desloca os offsets; recarregue a paginação deste perfil.
+    state.member.posts = [];
+    state.member.page = 0;
+  }
   renderCurrentList();
   refreshSidePanels();
 }
 
 function removePost(id) {
   cache.delete(id);
-  state.feed.posts = state.feed.posts.filter((p) => p.id !== id);
-  state.feed.total = Math.max(0, state.feed.total - 1);
+  // Uma exclusão desloca os offsets das páginas seguintes: refaça a primeira página.
+  state.feed = { posts: [], page: 0, totalPages: 1, total: 0, loading: false };
   if (state.all) state.all = state.all.filter((p) => p.id !== id);
   state.saved = state.saved.filter((p) => p.id !== id);
   setSaved(id, false);
+  if (state.member?.posts.some(p => p.id === id)) { state.member.posts = []; state.member.page = 0; }
   $$(`[data-post-id="${id}"]`).forEach((el) => {
     if (el.closest('.modal-detail')) closeTopModal();
     else el.remove();
   });
   $$(`[data-tile-id="${id}"]`).forEach((el) => el.remove());
-  if (!$('#post-list .post') && !$('#explore-grid .tile')) renderCurrentList();
+  renderCurrentList();
   refreshSidePanels();
 }
 
@@ -282,7 +401,7 @@ function profileHtml() {
           <button class="cam" data-action="change-avatar" aria-label="Trocar foto de perfil">${icon('camera')}</button></div>
         <div class="profile-info">
           <h2>${esc(me.name)}</h2>
-          <p>${esc(me.email)}</p>
+          <p class="profile-handle">${userHandle(me)}</p>
           <p class="muted">Na comunidade desde ${esc(since)}</p>
         </div>
       </div>
@@ -311,7 +430,14 @@ function renderView() {
   $$('[data-nav]').forEach((a) => a.classList.toggle('is-active', a.dataset.nav === state.view));
   $('#crumb-current').textContent = view.crumb;
   const root = $('#view');
-  if (state.view === 'explorar') {
+  $('#search-input').placeholder = state.view === 'pessoas' ? 'Buscar por @usuario…' : 'Buscar publicações ou @autor…';
+  $('#search-input').setAttribute('aria-label', state.view === 'pessoas' ? 'Buscar pessoas por nome de usuário' : 'Buscar publicações');
+  if (state.view === 'pessoas') {
+    root.innerHTML = `${greet(view.subtitle)}<p class="muted">Use o nome de usuário para encontrar pessoas. E-mails ficam privados.</p><div id="people-results" class="people-results"></div><div id="list-foot" class="load-more"></div>`;
+  } else if (state.view === 'usuario') {
+    renderMemberView();
+    return;
+  } else if (state.view === 'explorar') {
     root.innerHTML = `${greet(view.subtitle)}${catsHtml()}
       <div class="tabs-row"><div class="tabs"><span class="tab is-active">Em destaque</span></div>
         <button class="sort-btn" data-action="sort">${icon(state.sort === 'recent' ? 'clock' : 'heart')}${state.sort === 'recent' ? 'Mais recentes' : 'Mais curtidas'}</button></div>
@@ -334,6 +460,8 @@ const skeletons = (n = 2) => Array.from({ length: n }, () => '<div class="skelet
 
 let listToken = 0;
 async function renderCurrentList() {
+  if (state.view === 'pessoas') return loadPeople();
+  if (state.view === 'usuario') return renderMemberList();
   if (state.view === 'explorar') return renderExplore();
   const list = $('#post-list');
   const foot = $('#list-foot');
@@ -427,6 +555,8 @@ async function renderExplore() {
 function refreshSidePanels() {
   const stats = $('#profile-stats');
   if (stats) stats.innerHTML = statsHtml();
+  const memberStats = $('#member-stats');
+  if (memberStats && state.member?.profile) memberStats.innerHTML = publicStats(state.member.profile);
   renderPeople();
 }
 
@@ -442,8 +572,8 @@ function renderPeople() {
   });
   const top = [...byAuthor.values()].sort((a, b) => b.posts - a.posts || b.likes - a.likes).slice(0, 5);
   ul.innerHTML = top.length ? top.map((e) => `
-    <li>${avatar(e.author, 'md')}<div><strong>${esc(e.author.name)}${e.author.id === state.me.id ? ' (você)' : ''}</strong>
-      <small>${e.posts} ${e.posts === 1 ? 'publicação' : 'publicações'} · ${e.likes} ${e.likes === 1 ? 'curtida' : 'curtidas'}</small></div></li>`).join('')
+    <li>${userLink(e.author, avatar(e.author, 'md'), 'avatar-link')}<div><strong>${userLink(e.author, esc(e.author.name))}${e.author.id === state.me.id ? ' (você)' : ''}</strong>
+      <small>${userHandle(e.author)}</small><small>${e.posts} ${e.posts === 1 ? 'publicação' : 'publicações'} · ${e.likes} ${e.likes === 1 ? 'curtida' : 'curtidas'}</small></div></li>`).join('')
     : '<li class="muted small">Ninguém publicou ainda. Que tal começar?</li>';
 }
 
@@ -486,7 +616,7 @@ function renderMe() {
 
 /** Depois de alterar nome/foto, reflete a mudança nas publicações já carregadas. */
 function applyMeToPosts() {
-  const author = { id: state.me.id, name: state.me.name, avatar_url: state.me.avatar_url };
+  const author = { id: state.me.id, name: state.me.name, username: state.me.username, avatar_url: state.me.avatar_url };
   for (const post of cache.values()) {
     if (post.author.id === state.me.id) updatePost({ ...post, author });
   }
@@ -504,6 +634,10 @@ function setMe(user) {
     const card = $('.profile-card');
     if (card) card.outerHTML = profileHtml();
   }
+  if (state.member?.profile?.id === user.id) {
+    Object.assign(state.member.profile, { name: user.name, username: user.username, avatar_url: user.avatar_url });
+    if (state.view === 'usuario') renderMemberView();
+  }
   $$('.composer .avatar').forEach((el) => { el.outerHTML = avatar(state.me, 'md'); });
 }
 
@@ -514,10 +648,10 @@ function renderComment(c) {
   const edited = new Date(c.updated_at) - new Date(c.created_at) > 1500;
   return `
     <div class="comment" data-comment-id="${c.id}">
-      ${avatar(c.author, 'sm')}
+      ${userLink(c.author, avatar(c.author, 'sm'), 'avatar-link')}
       <div style="flex:1;min-width:0">
         <div class="comment-bubble">
-          <div class="comment-top"><strong>${esc(c.author?.name)}</strong>
+          <div class="comment-top"><strong>${userLink(c.author, userHandle(c.author))}</strong>
             <time title="${esc(fullDate(c.created_at))}">${esc(timeAgo(c.created_at))}${edited ? ' · editado' : ''}</time></div>
           <p class="comment-text">${esc(c.content)}</p>
         </div>
@@ -550,7 +684,7 @@ async function loadComments(postEl, page) {
     if (page === 1) list.innerHTML = '';
     $('.more-link', list)?.remove();
     $('.no-comments', list)?.remove();
-    list.insertAdjacentHTML('beforeend', res.data.map(renderComment).join(''));
+    res.data.forEach((comment) => insertComment(list, comment));
     if (!res.data.length && page === 1) list.innerHTML = '<p class="muted small no-comments">Nenhum comentário ainda. Comece a conversa!</p>';
     if (res.pagination.page < res.pagination.totalPages) {
       list.insertAdjacentHTML('beforeend', `<button class="more-link" data-action="more-comments" data-page="${page + 1}">Ver mais comentários (${res.pagination.total - list.querySelectorAll('.comment').length})</button>`);
@@ -561,6 +695,20 @@ async function loadComments(postEl, page) {
     list.innerHTML = `<p class="muted small">${esc(error.message)}</p>`;
     if (error.status === 404) removePost(id);
   }
+}
+
+/** Insere uma única cópia, em ordem, mesmo que a próxima página repita um comentário recém-enviado. */
+function insertComment(list, comment) {
+  if (list.querySelector(`[data-comment-id="${comment.id}"]`)) return;
+  const next = [...list.querySelectorAll('.comment')].find((el) => {
+    const other = commentCache.get(Number(el.dataset.commentId));
+    if (!other) return false;
+    const difference = new Date(other.created_at) - new Date(comment.created_at);
+    return difference > 0 || (difference === 0 && other.id > comment.id);
+  });
+  const before = next ?? $('.more-link', list);
+  if (before) before.insertAdjacentHTML('beforebegin', renderComment(comment));
+  else list.insertAdjacentHTML('beforeend', renderComment(comment));
 }
 
 function bumpComments(postId, delta) {
@@ -580,9 +728,7 @@ async function submitComment(form) {
       input.value = '';
       $$(`[data-post-id="${postId}"] .comments:not([hidden]) .comment-list`).forEach((list) => {
         $('.no-comments', list)?.remove();
-        const more = $('.more-link', list);
-        if (more) more.insertAdjacentHTML('beforebegin', renderComment(comment));
-        else list.insertAdjacentHTML('beforeend', renderComment(comment));
+        insertComment(list, comment);
       });
       bumpComments(postId, 1);
     } catch (error) { handleError(error); }
@@ -632,6 +778,9 @@ async function deleteComment(commentEl) {
     commentCache.delete(id);
     $$(`.comment[data-comment-id="${id}"]`).forEach((el) => el.remove());
     bumpComments(postId, -1);
+    // A exclusão também desloca os offsets dos comentários ainda não carregados.
+    await Promise.all($$(`[data-post-id="${postId}"]`).filter((el) => !$('.comments', el).hidden)
+      .map((el) => toggleComments(el, { forceOpen: true, focus: false })));
     toast('Comentário excluído.');
   } catch (error) { handleError(error); }
 }
@@ -923,7 +1072,8 @@ function openProfileEditor() {
     body: `
       <div class="avatar-row" data-avatar-row></div>
       <label class="field"><span>Nome</span><input name="name" value="${esc(me.name)}" maxlength="100" autocomplete="name"></label>
-      <label class="field"><span>E-mail</span><input name="email" type="email" value="${esc(me.email)}" maxlength="254" autocomplete="email"></label>
+      <label class="field"><span>Nome de usuário (@)</span><input name="username" value="${esc(me.username)}" minlength="3" maxlength="30" autocomplete="username"><small class="muted">De 3 a 30 caracteres. Letras sem acentos, números, ponto ou _.</small></label>
+      <label class="field"><span>E-mail (privado)</span><input name="email" type="email" value="${esc(me.email)}" maxlength="254" autocomplete="email"><small class="muted">Só você tem acesso ao seu e-mail nesta área da conta.</small></label>
       <p class="form-error" role="alert" hidden></p>`,
     footer: `<button class="btn btn-soft" data-close>Cancelar</button><button class="btn btn-primary" data-submit>Salvar</button>`,
   });
@@ -952,21 +1102,26 @@ function openProfileEditor() {
   $('[data-submit]', el).addEventListener('click', async (e) => {
     const name = $('input[name=name]', el).value.trim();
     const email = $('input[name=email]', el).value.trim().toLowerCase();
+    const username = $('input[name=username]', el).value.trim().replace(/^@/, '').toLowerCase();
     const changes = {};
     if (name !== state.me.name) changes.name = name;
     if (email !== state.me.email) changes.email = email;
+    if (username !== state.me.username) changes.username = username;
     if (!Object.keys(changes).length) { modal.close(); return; }
+    if (!validUsername(username)) { showError(usernameHint); return; }
     if (changes.name !== undefined && name.length < 2) { showError('O nome precisa ter pelo menos 2 caracteres.'); return; }
     if (changes.email !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showError('Informe um e-mail válido.'); return; }
     await busy(e.currentTarget, async () => {
       try {
         const user = await api.updateMe(changes); // PATCH /api/users/me
+        const ownPublicProfile = state.view === 'usuario' && state.member?.profile?.id === user.id;
         setMe(user);
+        if (ownPublicProfile) location.hash = `#/u/${encodeURIComponent(user.username)}`;
         toast('Perfil atualizado.');
         modal.close();
       } catch (error) {
         if (error.status === 401) return;
-        showError(error.status === 409 ? 'Este e-mail já está sendo usado por outra conta.' : error.message);
+        showError(error.message);
       }
     });
   });
@@ -1012,9 +1167,10 @@ function openPrivacy() {
   openModal({
     title: 'Privacidade',
     body: `<ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px">
+      <li>Seu e-mail fica na área privada da conta. Busca, perfis da comunidade, posts e comentários mostram seu nome e @usuário, sem e-mail.</li>
       <li>Sua senha é armazenada no servidor somente como hash bcrypt.</li>
       <li>O token de acesso (JWT) fica neste navegador e expira automaticamente; ao sair, ele é apagado.</li>
-      <li>Publicações, comentários e foto de perfil são visíveis para os demais membros autenticados.</li>
+      <li>Textos de publicações e comentários são acessíveis aos membros autenticados. As imagens enviadas, incluindo avatares, têm URLs públicas.</li>
       <li>Itens salvos e o contador de água ficam apenas neste navegador.</li></ul>`,
   });
 }
@@ -1035,7 +1191,21 @@ function route() {
     return;
   }
   closeAllModals();
-  state.view = VIEWS[name] ? name : 'feed';
+  state.people.request += 1;
+  if (name === 'u') {
+    let username;
+    try { username = decodeURIComponent(param).toLowerCase(); } catch { username = ''; }
+    if (!validUsername(username)) { location.hash = '#/pessoas'; return; }
+    state.view = 'usuario';
+    state.member = { username, profile: null, posts: [], page: 0, totalPages: 1, loading: false, error: '' };
+    state.category = 'all'; state.search = ''; $('#search-input').value = '';
+    renderView();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  state.member = null;
+  state.view = VIEWS[name] && name !== 'usuario' ? name : 'feed';
+  state.search = ''; state.category = 'all'; $('#search-input').value = '';
   if (VIEWS[state.view].tab) state.tab = VIEWS[state.view].tab;
   renderView();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1096,6 +1266,9 @@ document.addEventListener('click', async (e) => {
       renderCurrentList();
       break;
     case 'load-more': loadMore(target); break;
+    case 'more-people': loadPeople(true); break;
+    case 'more-member': loadMemberPage(true); break;
+    case 'retry-member': loadMemberPage(); break;
     case 'retry':
       state.feed = { posts: [], page: 0, totalPages: 1, total: 0, loading: false };
       state.all = null;
@@ -1187,23 +1360,25 @@ $('#register-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const form = e.currentTarget;
   const name = form.elements.name.value.trim();
+  const username = form.elements.username.value.trim().replace(/^@/, '').toLowerCase();
   const email = form.elements.email.value.trim();
   const password = form.elements.password.value;
   if (name.length < 2) return formError(form, 'Informe seu nome (mínimo de 2 caracteres).');
+  if (!validUsername(username)) return formError(form, usernameHint);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return formError(form, 'Informe um e-mail válido.');
   if (password.length < 8) return formError(form, 'A senha deve ter pelo menos 8 caracteres.');
   if (password !== form.elements.confirm.value) return formError(form, 'As senhas não conferem.');
   formError(form, '');
   await busy($('button[type=submit]', form), async () => {
     try {
-      await api.register({ name, email, password }); // POST /api/auth/register
+      await api.register({ name, username, email, password }); // POST /api/auth/register
       const { token, user } = await api.login({ email, password });
       session.set(token);
       form.reset();
       await startApp(user);
       toast(`Conta criada! Que bom ter você aqui, ${firstName(user.name)}.`);
     } catch (error) {
-      formError(form, error.status === 409 ? 'Este e-mail já está cadastrado. Que tal entrar com ele?' : error.message);
+      formError(form, error.message);
     }
   });
 });
@@ -1219,6 +1394,7 @@ function scheduleExpiry() {
 
 async function startApp(user) {
   state.me = user;
+  state.member = null; state.people.request += 1;
   state.feed = { posts: [], page: 0, totalPages: 1, total: 0, loading: false };
   state.all = null;
   state.saved = [];
@@ -1241,6 +1417,7 @@ function logout({ expired = false } = {}) {
   clearTimeout(expiryTimer);
   session.clear();
   state.me = null;
+  state.member = null; state.people.request += 1;
   closeAllModals();
   closeMenus();
   $('#app-view').hidden = true;

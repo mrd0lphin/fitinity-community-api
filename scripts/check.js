@@ -12,7 +12,7 @@ async function walk(directory) {
 }
 
 try {
-  const files = (await Promise.all(['src', 'scripts', 'tests'].map(walk))).flat().filter((name) => name.endsWith('.js'));
+  const files = (await Promise.all(['src', 'scripts', 'tests', 'public'].map(walk))).flat().filter((name) => name.endsWith('.js'));
   for (const file of files) {
     const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
     if (result.status !== 0) throw new Error(result.stderr || `Sintaxe inválida: ${file}`);

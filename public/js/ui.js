@@ -25,6 +25,13 @@ export function avatar(user, size = '') {
   return `<span class="avatar ${size}" style="--avatar-bg:${bg}" title="${esc(name)}">${inner}</span>`;
 }
 
+export const userHandle = (user) => `@${esc(user?.username ?? '')}`;
+
+export function userLink(user, content, cls = '') {
+  if (!user?.username) return `<span class="${cls}">${content}</span>`;
+  return `<a class="user-link ${cls}" href="#/u/${encodeURIComponent(user.username)}" aria-label="Ver perfil de @${esc(user.username)}">${content}</a>`;
+}
+
 const rtf = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' });
 export function timeAgo(iso) {
   const diff = (new Date(iso).getTime() - Date.now()) / 1000;

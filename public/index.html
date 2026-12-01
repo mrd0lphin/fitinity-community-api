@@ -107,6 +107,11 @@
             <span class="input-icon"><svg><use href="#i-user"/></svg><input name="name" autocomplete="name" required minlength="2" maxlength="100" placeholder="Como quer ser chamado(a)"></span>
           </label>
           <label class="field">
+            <span>Nome de usuário (@)</span>
+            <span class="input-icon"><svg><use href="#i-user"/></svg><input name="username" autocomplete="username" required minlength="3" maxlength="30" placeholder="seu.usuario"></span>
+            <small class="muted">Único na comunidade. De 3 a 30 letras sem acentos, números, ponto ou _.</small>
+          </label>
+          <label class="field">
             <span>E-mail</span>
             <span class="input-icon"><svg><use href="#i-mail"/></svg><input name="email" type="email" autocomplete="email" required placeholder="voce@email.com"></span>
           </label>
@@ -137,6 +142,7 @@
       <nav class="nav" aria-label="Principal">
         <a href="#/feed" data-nav="feed"><svg><use href="#i-home"/></svg><span>Meu feed</span></a>
         <a href="#/explorar" data-nav="explorar"><svg><use href="#i-compass"/></svg><span>Explorar</span></a>
+      <a href="#/pessoas" data-nav="pessoas"><svg><use href="#i-users"/></svg><span>Pessoas</span></a>
         <a href="#/salvos" data-nav="salvos"><svg><use href="#i-bookmark"/></svg><span>Salvos</span></a>
         <a href="#/perfil" data-nav="perfil"><svg><use href="#i-user"/></svg><span>Meu perfil</span></a>
       </nav>
@@ -218,6 +224,7 @@
     <nav class="bottom-nav" aria-label="Navegação móvel">
       <a href="#/feed" data-nav="feed"><svg><use href="#i-home"/></svg><span>Feed</span></a>
       <a href="#/explorar" data-nav="explorar"><svg><use href="#i-compass"/></svg><span>Explorar</span></a>
+      <a href="#/pessoas" data-nav="pessoas"><svg><use href="#i-users"/></svg><span>Pessoas</span></a>
       <button data-action="new-post" class="bn-create" aria-label="Criar publicação"><svg><use href="#i-plus"/></svg></button>
       <a href="#/salvos" data-nav="salvos"><svg><use href="#i-bookmark"/></svg><span>Salvos</span></a>
       <a href="#/perfil" data-nav="perfil"><svg><use href="#i-user"/></svg><span>Perfil</span></a>
